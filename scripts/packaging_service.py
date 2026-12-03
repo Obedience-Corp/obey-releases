@@ -15,6 +15,11 @@ def same_file(actual, expected):
         return False
 
 
+# Obey starts its daemon as "serve --daemon-mode" (before 0.9.0) or with "--supervised"
+# appended (0.9.0 and later). Only those two exact argument lists are owned.
+SERVE_ARGUMENTS = (['serve', '--daemon-mode'], ['serve', '--daemon-mode', '--supervised'])
+
+
 def owned_action(action, script):
     """Obey's service task runs service-start.ps1 directly (before 0.7.0) or under a
     headless console host (0.7.0 and later). Only those two exact shapes are owned."""
@@ -44,7 +49,7 @@ def checked_owner(state, executable, config, data):
     if not owned_action(action, state['script']) or not same_file(action['working_directory'], data):
         raise ValueError('foreign packaging supervisor action')
     invokes = state['invocations']
-    if len(invokes) != 1 or len(invokes[0]) != 3 or not same_file(invokes[0][0], executable) or invokes[0][1:] != ['serve', '--daemon-mode']:
+    if len(invokes) != 1 or not invokes[0] or not same_file(invokes[0][0], executable) or invokes[0][1:] not in SERVE_ARGUMENTS:
         raise ValueError('foreign or dynamic packaging supervisor executable')
     if len(state['config_values']) != 1 or not same_file(state['config_values'][0], config):
         raise ValueError('foreign packaging supervisor configuration')
