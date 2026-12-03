@@ -52,6 +52,30 @@ class PackagingServiceTests(unittest.TestCase):
         action.update(execute='CONHOST.EXE', arguments='--headless powershell.exe ' + action['arguments'])
         self.assertTrue(service.checked_owner(state, root / 'managed/bin/obey.exe', root / 'obey.yaml', root / 'data'))
 
+    def test_the_supervised_serve_line_from_obey_0_9_0_is_owned(self):
+        root = Path('/unique-owned-fixture')
+        state = metadata(root)
+        state['invocations'][0].append('--supervised')
+        self.assertTrue(service.checked_owner(state, root / 'managed/bin/obey.exe', root / 'obey.yaml', root / 'data'))
+
+    def test_serve_lines_other_than_the_two_exact_shapes_stay_foreign(self):
+        root = Path('/unique-owned-fixture')
+        executable = str(root / 'managed/bin/obey.exe')
+        variants = [[executable], [executable, 'serve'], [executable, 'serve', '--supervised'],
+                    [executable, 'serve', '--daemon-mode', '--supervised', '--socket'],
+                    [executable, 'serve', '--daemon-mode', '--config'], [executable, 'serve', '--supervised', '--daemon-mode'],
+                    [executable, 'serve', '--daemon-mode', {'nonliteral': True}], [executable, 'stop', '--daemon-mode', '--supervised'],
+                    ['/foreign/obey.exe', 'serve', '--daemon-mode', '--supervised']]
+        for variant in variants:
+            state = metadata(root)
+            state['invocations'] = [variant]
+            with self.assertRaises(ValueError, msg=str(variant)):
+                service.checked_owner(state, root / 'managed/bin/obey.exe', root / 'obey.yaml', root / 'data')
+        state = metadata(root)
+        state['invocations'] = []
+        with self.assertRaises(ValueError):
+            service.checked_owner(state, root / 'managed/bin/obey.exe', root / 'obey.yaml', root / 'data')
+
     def test_console_host_variants_other_than_the_exact_shape_stay_foreign(self):
         root = Path('/unique-owned-fixture')
         script = metadata(root)['script']
